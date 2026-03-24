@@ -1,14 +1,24 @@
-# EKS currently documents this required userdata for EKS worker nodes to
-# properly configure Kubernetes applications on the EC2 instance.
-# We utilize a Terraform local here to simplify Base64 encoding this
-# information into the AutoScaling Launch Configuration.
-# More information: https://amazon-eks.s3-us-west-2.amazonaws.com/1.10.3/2018-06-05/amazon-eks-nodegroup.yaml
+# AL2023 EKS-optimized AMIs use nodeadm for bootstrapping instead of bootstrap.sh.
+# The userdata must be in MIME multipart format with application/node.eks.aws content type.
 locals {
-  node-userdata = <<USERDATA
-#!/bin/bash -xe
-set -o xtrace
+  node-userdata = <<-USERDATA
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="BOUNDARY"
 
-/etc/eks/bootstrap.sh --apiserver-endpoint '${aws_eks_cluster.cluster.endpoint}' --b64-cluster-ca '${aws_eks_cluster.cluster.certificate_authority[0].data}' '${var.environment_name}'
+--BOUNDARY
+Content-Type: application/node.eks.aws
+
+---
+apiVersion: node.eks.aws/v1alpha1
+kind: NodeConfig
+spec:
+  cluster:
+    name: ${var.environment_name}
+    apiServerEndpoint: ${aws_eks_cluster.cluster.endpoint}
+    certificateAuthority: ${aws_eks_cluster.cluster.certificate_authority[0].data}
+    cidr: ${aws_eks_cluster.cluster.kubernetes_network_config[0].service_ipv4_cidr}
+
+--BOUNDARY--
 USERDATA
 }
 
