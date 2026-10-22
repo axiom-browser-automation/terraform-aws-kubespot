@@ -44,6 +44,10 @@ resource "aws_launch_configuration" "asg_nodes" {
 
   lifecycle {
     create_before_destroy = true
+    # The AMI is read from SSM's "latest recommended" parameter, so without this every new
+    # AMI AWS publishes shows up as a replacement. A move to a newer image is a deliberate
+    # step: terraform apply -replace='module.<eks>.aws_launch_configuration.asg_nodes["<pool>"]'.
+    ignore_changes = [image_id]
   }
 }
 
